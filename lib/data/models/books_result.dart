@@ -1,5 +1,4 @@
 import 'package:json_annotation/json_annotation.dart';
-import 'package:lesson_project/domain/models/book_domain.dart';
 
 import 'book.dart';
 

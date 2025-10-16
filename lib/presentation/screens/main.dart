@@ -1,14 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:lesson_project/presentation/books_provider.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lesson_project/domain/models/book_domain.dart';
+import 'package:lesson_project/presentation/bloc/books_cubit.dart';
 
 void main() {
-  runApp(
-    ChangeNotifierProvider(
-      create: (context) => BooksProvider(),
-      child: const MyApp(),
-    ),
-  );
+  runApp(BlocProvider(create: (context) => BooksCubit(), child: MyApp()));
 }
 
 class MyApp extends StatelessWidget {
@@ -17,11 +13,11 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
+      title: 'Books',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      home: const MyHomePage(title: 'Books Demo'),
     );
   }
 }
@@ -36,65 +32,99 @@ class MyHomePage extends StatefulWidget {
 }
 
 class _MyHomePageState extends State<MyHomePage> {
-
   @override
   void initState() {
+    context.read<BooksCubit>().getBooks();
     super.initState();
-    Provider.of<BooksProvider>(context, listen: false).getBooks();
   }
+
   @override
   Widget build(BuildContext context) {
-    final provider = Provider.of<BooksProvider>(context);
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        title: Text(widget.title),
-      ),
-      body: ListView.builder(
+    return BlocConsumer<BooksCubit, BooksState>(
+      listener: (context, state) {},
+      builder: (context, state) {
+        return Scaffold(
+          appBar: AppBar(
+            backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+            title: Text(widget.title),
+          ),
+          body: Builder(
+            builder: (_) {
+              switch (state.status) {
+                case Status.initial:
+                case Status.loading:
+                  return const Center(
+                    child: CircularProgressIndicator(),
+                  );
+                case Status.success:
+                  return RefreshIndicator(
+                    onRefresh: () async { context.read<BooksCubit>().getBooks(); },
+                    child: ListView.builder(
+                      padding: EdgeInsetsGeometry.all(10),
+                      itemCount: state.books.length,
+                      itemBuilder: (context, index) {
+                        final book = state.books[index];
+                        return BookItem(book: book);
+                      },
+                    ),
+                  );
+                  ;
+                case Status.failure:
+                  return Center(child: const Text("Oops! Something went wrong"));
+              }
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+class BookItem extends StatelessWidget {
+  const BookItem({super.key, required this.book});
+
+  final BookDomain book;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 2,
+      child: Container(
         padding: EdgeInsetsGeometry.all(10),
-        itemCount: provider.books.length,
-        itemBuilder: (context, index) {
-          final book = provider.books[index];
-          return Card(
-            elevation: 2,
-            child: Container(
-              padding: EdgeInsetsGeometry.all(10),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      CircleAvatar(
-                        backgroundColor: Colors.grey.withAlpha(15),
-                        child: Text(book.title[0]),
-                      ),
-                      SizedBox(width: 250,
-                        child: Text(
-                          book.title,
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 1,
-                          softWrap: true,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 17,
-                          ),
-                        ),
-                      ),
-                      Icon(Icons.navigate_next),
-                    ],
-                  ),
-                  Text(
-                    book.subjects.join(", "),
-                    style: Theme.of(context).textTheme.labelSmall,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                CircleAvatar(
+                  backgroundColor: Colors.grey.withAlpha(15),
+                  child: Text(book.title[0]),
+                ),
+                SizedBox(
+                  width: 250,
+                  child: Text(
+                    book.title,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                    softWrap: true,
                     textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 17,
+                    ),
                   ),
-                ],
-              ),
+                ),
+                Icon(Icons.navigate_next),
+              ],
             ),
-          );
-        },
+            Text(
+              book.subjects.join(", "),
+              style: Theme.of(context).textTheme.labelSmall,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
       ),
     );
   }
